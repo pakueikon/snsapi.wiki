@@ -1,0 +1,66 @@
+```
+package controllers
+
+import helper.APIStartUp
+import models._
+import startup._
+import utils.Validation._
+import utils._
+
+object Job extends APIStartUp {
+
+  def list(param: String) = BaseAction {
+    implicit request =>
+      Log.info("job/list api START")
+      val listValidator = Validator(
+        "offset" -> Validate(lenMax = 2, types = ParamType.INT, default = "0"),
+        "limit" -> Validate(lenMax = 2, types = ParamType.INT, default = "10"))
+
+      val params = getRestfulParams(param, listValidator)
+      val offset = params("offset")(0).toInt
+      val limit = params("limit")(0).toInt
+
+      DB.withSession { implicit session =>
+
+        Ok(LHMap('resultList -> {
+          for (j <- JobDao.findAll(offset, limit)) yield {
+            LHMap(
+              'company_name -> CompanyDao.findById(j.companyId).get.companyName,
+              'item_img_url -> j.jobTitle,
+              'tag -> j.tag,
+              'id -> j.id
+            )
+          }
+        }.toList))
+      }
+  }
+
+  def get(param: String) = BaseAction {
+    implicit request =>
+
+      val getValidator = Validator(
+        "id" -> Validate(types = ParamType.INT))
+
+      val params = getRestfulParams(param, getValidator)
+      val id = params("id")(0).toInt
+
+      DB.withSession { implicit session =>
+        JobDetailDao.findById(id) match {
+          case Some(jd) =>
+            Ok(LHMap(
+              'job_title -> jd.jobTitle,
+              'company_id -> jd.companyId,
+              'description1 -> jd.description1,
+              'description2 -> jd.description2,
+              'description3 -> jd.description3,
+              'description4 -> jd.description4
+            ))
+          case _ =>
+            //            TODO: エラー処理
+            Ok()
+        }
+      }
+  }
+
+}
+```
